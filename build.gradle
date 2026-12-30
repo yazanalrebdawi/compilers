@@ -1,0 +1,86 @@
+plugins {
+    id 'java'
+    id 'application'
+}
+
+group = 'sy.svu.scp601'
+version = '1.0.0'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation files('libs/antlr-4.5.3-complete.jar')
+    testImplementation files('libs/antlr-4.5.3-complete.jar')
+}
+
+def antlrOutputDir = layout.buildDirectory.dir('generated-src/antlr/main')
+
+tasks.register('generateGrammarSource', JavaExec) {
+    group = 'build'
+    description = 'Generate WebFlow lexer and parser with ANTLR'
+    def grammarFile = file('src/main/antlr/WebFlow.g4')
+    inputs.file(grammarFile)
+    outputs.dir(antlrOutputDir)
+    classpath = files('libs/antlr-4.5.3-complete.jar')
+    mainClass = 'org.antlr.v4.Tool'
+    doFirst {
+        antlrOutputDir.get().asFile.mkdirs()
+    }
+    args '-visitor',
+            '-no-listener',
+            '-package', 'sy.svu.scp601.webflow.parser',
+            '-o', antlrOutputDir.get().asFile.absolutePath,
+            grammarFile.absolutePath
+}
+
+sourceSets {
+    main {
+        java {
+            srcDir antlrOutputDir
+        }
+    }
+}
+
+compileJava.dependsOn generateGrammarSource
+
+application {
+    mainClass = 'sy.svu.scp601.webflow.Main'
+}
+
+jar {
+    archiveBaseName = 'webflow'
+    archiveVersion = ''
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    manifest {
+        attributes 'Main-Class': 'sy.svu.scp601.webflow.Main'
+    }
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+}
+
+tasks.register('runTests', JavaExec) {
+    group = 'verification'
+    description = 'Run WebFlow compiler tests'
+    dependsOn testClasses, jar
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'sy.svu.scp601.webflow.CompilerTests'
+    workingDir = project.projectDir
+}
+
+tasks.named('test') {
+    enabled = false
+}
+
+tasks.named('check') {
+    dependsOn runTests
+}
+
+compileTestJava.dependsOn generateGrammarSource

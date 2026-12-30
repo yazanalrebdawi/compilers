@@ -1,0 +1,21 @@
+start p1
+
+page p1 header "Login" {
+  in: field(name);
+  in: password(pass);
+}
+
+page p2 header "Home" {
+  out: text("Welcome");
+  out: text(name);
+  link: p1("Logout");
+}
+
+controller c1 controls p1 {
+  if (valid(name, pass)) {
+    go p2;
+  } else {
+    show "Invalid login";
+    go p1;
+  }
+}

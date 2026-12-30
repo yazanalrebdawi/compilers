@@ -1,0 +1,27 @@
+start home
+
+page shell header "Portal" {
+  out: heading("Campus Portal");
+  data visits = 0;
+}
+
+page home extends shell {
+  in: field(student);
+  out: text("Enter your name");
+}
+
+page board extends shell, home header "Board" {
+  out: text(student);
+  out: text(visits);
+  link: home("Back");
+}
+
+controller enter controls home {
+  if (empty(student)) {
+    show "Name required";
+    go home;
+  } else {
+    set visits = visits + 1;
+    go board;
+  }
+}

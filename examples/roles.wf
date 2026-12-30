@@ -1,0 +1,41 @@
+start login
+
+role admin {
+  allow adminHome;
+}
+
+role user {
+  allow userHome;
+}
+
+page login header "Login" {
+  in: field(name);
+  in: password(pass);
+}
+
+page adminHome roles admin header "Admin" {
+  out: text("Admin area");
+  out: text(name);
+  link: login("Logout");
+}
+
+page userHome roles user header "User" {
+  out: text("User area");
+  out: text(name);
+  link: login("Logout");
+}
+
+controller auth controls login {
+  if (equals(name, "admin") and equals(pass, "admin123")) {
+    set role = "admin";
+    go adminHome;
+  } else {
+    if (equals(name, "user") and equals(pass, "user123")) {
+      set role = "user";
+      go userHome;
+    } else {
+      show "Invalid login";
+      go login;
+    }
+  }
+}

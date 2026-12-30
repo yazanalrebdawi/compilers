@@ -1,0 +1,9 @@
+body { font-family: Georgia, serif; background: #f4f1ea; color: #1d1a16; margin: 0; }
+.card { max-width: 640px; margin: 48px auto; background: #fff; padding: 32px; border: 1px solid #ddd4c6; }
+h1 { margin-top: 0; }
+label, fieldset { display: block; margin: 16px 0; }
+input[type=text], input[type=password], textarea, select { width: 100%; padding: 8px; box-sizing: border-box; }
+button { background: #1d4e4a; color: white; border: 0; padding: 10px 16px; cursor: pointer; }
+.flash { background: #fff4d6; border: 1px solid #e2c56a; padding: 10px; }
+.links { margin-top: 24px; display: flex; gap: 16px; }
+a { color: #1d4e4a; }
