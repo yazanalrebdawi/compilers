@@ -1,0 +1,23 @@
+// the example from the assignment sheet, written the same way
+// (no start line, Controller with a capital C, if without braces)
+// we only added page p2 because the sheet's example uses it without defining it
+
+page p1
+{
+in: field(name);
+in: field(pass);
+}
+
+page p2
+{
+out: text("Welcome");
+out: text(name);
+}
+
+Controller c1 controls p1
+{
+if (valid(name, pass))
+go p2;
+else
+go p1;
+}

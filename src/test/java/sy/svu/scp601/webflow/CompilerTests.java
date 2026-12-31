@@ -1,5 +1,6 @@
 package sy.svu.scp601.webflow;
 
+import sy.svu.scp601.webflow.ast.Ast;
 import sy.svu.scp601.webflow.symbol.FieldSymbol;
 import sy.svu.scp601.webflow.symbol.PageSymbol;
 
@@ -28,6 +29,9 @@ public final class CompilerTests {
         testCycle();
         testFirstParentWins();
         testRolesAgreement();
+        testSheetExample();
+        testDanglingElse();
+        testLexicalError();
         testGeneratedLoginPhp();
         testGeneratedRolesPhp();
         if (failed > 0) {
@@ -112,6 +116,46 @@ public final class CompilerTests {
                 """;
         Compiler.Result result = new Compiler().compile(source, Path.of("build/test-out/roles-bad"), false);
         check("role and page must agree", messageContains(result, "does not declare that role"));
+    }
+
+    // the example from the assignment sheet: no start, "Controller", if without braces
+    private static void testSheetExample() throws Exception {
+        Compiler.Result result = compileFile("examples/assignment.wf", "build/test-out/sheet");
+        check("sheet example compiles", result.ok());
+        check("first page is the start page", "p1".equals(result.symbols.startPage));
+        String php = Files.readString(Path.of("build/test-out/sheet/c1.php"));
+        check("if without braces still makes if/else", php.contains("webflow_go('p2.php');") && php.contains("} else {"));
+    }
+
+    // dangling else: the else goes with the nearest if
+    private static void testDanglingElse() throws Exception {
+        String source = """
+                page p1 { in: field(a); in: field(b); }
+                page p2 { }
+                controller c controls p1 {
+                  if (empty(a)) if (empty(b)) go p1; else go p2;
+                }
+                """;
+        Compiler.Result result = new Compiler().compile(source, Path.of("build/test-out/dangling"), false);
+        check("dangling else compiles", result.ok());
+        Ast.IfStmt outer = (Ast.IfStmt) result.program.controllers.get(0).body.get(0);
+        Ast.IfStmt inner = (Ast.IfStmt) outer.thenBody.get(0);
+        check("else belongs to inner if", outer.elseBody.isEmpty() && inner.elseBody.size() == 1);
+    }
+
+    private static void testLexicalError() throws Exception {
+        String source = """
+                page p1 { out: text("hi"); }
+                controller c controls p1 { go p1; # }
+                """;
+        Compiler.Result result = new Compiler().compile(source, Path.of("build/test-out/lex"), false);
+        boolean lexical = false;
+        for (var error : result.errors.getErrors()) {
+            if ("Lexical".equals(error.phase)) {
+                lexical = true;
+            }
+        }
+        check("bad character is a lexical error", lexical);
     }
 
     private static void testGeneratedLoginPhp() throws Exception {

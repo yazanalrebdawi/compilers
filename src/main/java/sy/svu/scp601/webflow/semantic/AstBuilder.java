@@ -11,12 +11,15 @@ import java.util.List;
 
 public final class AstBuilder extends WebFlowBaseVisitor<Object> {
     public Ast.Program build(WebFlowParser.ProgramContext ctx) {
+        // "start" is optional: without it the first page is the start page
         WebFlowParser.StartDeclContext start = ctx.startDecl();
-        Ast.Program program = new Ast.Program(
-                start.ID().getText(),
-                start.getStart().getLine(),
-                start.getStart().getCharPositionInLine() + 1
-        );
+        Ast.Program program;
+        if (start != null) {
+            program = new Ast.Program(start.ID().getText(), line(start), column(start));
+        } else {
+            WebFlowParser.PageDeclContext first = ctx.pageDecl(0);
+            program = new Ast.Program(first.ID().getText(), line(first), column(first));
+        }
         for (WebFlowParser.RoleDeclContext role : ctx.roleDecl()) {
             program.roles.add(buildRole(role));
         }
@@ -109,17 +112,9 @@ public final class AstBuilder extends WebFlowBaseVisitor<Object> {
     private Ast.Stmt buildStmt(WebFlowParser.StmtContext ctx) {
         if (ctx.ifStmt() != null) {
             WebFlowParser.IfStmtContext ifStmt = ctx.ifStmt();
-            List<Ast.Stmt> thenBody = new ArrayList<>();
-            List<Ast.Stmt> elseBody = new ArrayList<>();
-            List<WebFlowParser.StmtContext> statements = ifStmt.stmt();
-            int thenCount = countThenStatements(ifStmt);
-            for (int i = 0; i < statements.size(); i++) {
-                if (i < thenCount) {
-                    thenBody.add(buildStmt(statements.get(i)));
-                } else {
-                    elseBody.add(buildStmt(statements.get(i)));
-                }
-            }
+            // block(0) is the then part, block(1) is the else part (if there is one)
+            List<Ast.Stmt> thenBody = buildBlock(ifStmt.block(0));
+            List<Ast.Stmt> elseBody = ifStmt.ELSE() == null ? new ArrayList<>() : buildBlock(ifStmt.block(1));
             return new Ast.IfStmt(buildExpr(ifStmt.expr()), thenBody, elseBody, line(ifStmt), column(ifStmt));
         }
         if (ctx.goStmt() != null) {
@@ -133,18 +128,13 @@ public final class AstBuilder extends WebFlowBaseVisitor<Object> {
         return new Ast.ShowStmt(unquote(show.STRING().getText()), line(show), column(show));
     }
 
-    private int countThenStatements(WebFlowParser.IfStmtContext ifStmt) {
-        if (ifStmt.ELSE() == null) {
-            return ifStmt.stmt().size();
+    // a block is "{ stmt* }" or a single stmt without braces
+    private List<Ast.Stmt> buildBlock(WebFlowParser.BlockContext ctx) {
+        List<Ast.Stmt> body = new ArrayList<>();
+        for (WebFlowParser.StmtContext stmt : ctx.stmt()) {
+            body.add(buildStmt(stmt));
         }
-        int elseTokenIndex = ifStmt.ELSE().getSymbol().getTokenIndex();
-        int count = 0;
-        for (WebFlowParser.StmtContext stmt : ifStmt.stmt()) {
-            if (stmt.getStart().getTokenIndex() < elseTokenIndex) {
-                count++;
-            }
-        }
-        return count;
+        return body;
     }
 
     private Ast.Expr buildExpr(WebFlowParser.ExprContext ctx) {
