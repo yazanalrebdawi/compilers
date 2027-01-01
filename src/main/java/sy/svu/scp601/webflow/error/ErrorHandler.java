@@ -1,6 +1,7 @@
 package sy.svu.scp601.webflow.error;
 
 import org.antlr.v4.runtime.BaseErrorListener;
+import org.antlr.v4.runtime.Lexer;
 import org.antlr.v4.runtime.RecognitionException;
 import org.antlr.v4.runtime.Recognizer;
 
@@ -20,7 +21,9 @@ public final class ErrorHandler extends BaseErrorListener {
             String msg,
             RecognitionException e
     ) {
-        errors.add(new CompileError("Syntax", line, charPositionInLine + 1, msg));
+        // the same listener is added to the lexer and the parser, so we check who called it
+        String phase = recognizer instanceof Lexer ? "Lexical" : "Syntax";
+        errors.add(new CompileError(phase, line, charPositionInLine + 1, msg));
     }
 
     public void semantic(int line, int column, String message) {

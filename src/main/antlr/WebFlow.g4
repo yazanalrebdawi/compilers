@@ -1,7 +1,7 @@
 grammar WebFlow;
 
 program
-    : startDecl roleDecl* pageDecl+ controllerDecl+ EOF
+    : startDecl? roleDecl* pageDecl+ controllerDecl+ EOF
     ;
 
 startDecl
@@ -85,8 +85,16 @@ stmt
     | showStmt
     ;
 
+// if body can be a block {...} or one statement, like the assignment example:
+//   if (valid(name, pass)) go p2;
+// a dangling else belongs to the nearest if (ANTLR picks the first alternative)
 ifStmt
-    : IF LPAREN expr RPAREN LBRACE stmt* RBRACE (ELSE LBRACE stmt* RBRACE)?
+    : IF LPAREN expr RPAREN block (ELSE block)?
+    ;
+
+block
+    : LBRACE stmt* RBRACE
+    | stmt
     ;
 
 goStmt

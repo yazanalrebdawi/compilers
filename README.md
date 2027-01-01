@@ -66,13 +66,15 @@ controller اسم_المتحكم controls اسم_الصفحة {
 قواعد مختصرة:
 
 ```text
-program: start roles pages controllers
+program: start? roles pages controllers
 def_page: 'page' id ('extends' ids)? ('roles' ids)? ('header' string)? '{' body '}'
 body: (in | out | link | data)*
 in: field | password | textarea | checkbox | radio | select
 out: text | heading | image
 def_controller: 'controller' id 'controls' id '{' stmt* '}'
 stmt: if | go | set | show
+if: 'if' '(' expr ')' block ('else' block)?
+block: '{' stmt* '}' | stmt
 expr: orExpr
 orExpr: andExpr ('or' andExpr)*
 andExpr: notExpr ('and' notExpr)*
@@ -80,6 +82,8 @@ notExpr: 'not'? comparison
 ```
 
 كل جملة في المتحكم تنتهي بفاصلة منقوطة، مثل `go p2;` و`show "Invalid login";`.
+
+`start` اختياري: بدونه تكون أول صفحة هي البداية. جسم `if` يمكن أن يكون جملة واحدة بلا أقواس كما في مثال التكليف (`if (valid(name, pass)) go p2;`)، و`else` يتبع أقرب `if`. المثال الحرفي من الورقة في `examples/assignment.wf`.
 
 ### التعبيرات و`and` / `or`
 
