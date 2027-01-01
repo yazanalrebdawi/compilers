@@ -112,12 +112,15 @@ public final class Ast {
     public static final class LinkItem implements BodyItem {
         public final String target;
         public final String label;
+        // true for "logout: page(...)": the link also ends the session
+        public final boolean logout;
         public final int line;
         public final int column;
 
-        public LinkItem(String target, String label, int line, int column) {
+        public LinkItem(String target, String label, boolean logout, int line, int column) {
             this.target = target;
             this.label = label;
+            this.logout = logout;
             this.line = line;
             this.column = column;
         }

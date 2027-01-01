@@ -36,6 +36,7 @@ bodyItem
     : inItem
     | outItem
     | linkItem
+    | logoutItem
     | dataItem
     ;
 
@@ -49,6 +50,11 @@ outItem
 
 linkItem
     : LINK COLON ID LPAREN STRING RPAREN SEMI
+    ;
+
+// logout: page("label");  a link that ends the session (role and values), then opens the page
+logoutItem
+    : LOGOUT COLON ID LPAREN STRING RPAREN SEMI
     ;
 
 dataItem
@@ -173,6 +179,7 @@ HEADER     : H E A D E R ;
 IN         : I N ;
 OUT        : O U T ;
 LINK       : L I N K ;
+LOGOUT     : L O G O U T ;
 DATA       : D A T A ;
 FIELD      : F I E L D ;
 PASSWORD   : P A S S W O R D ;

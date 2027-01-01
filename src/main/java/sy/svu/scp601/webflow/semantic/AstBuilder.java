@@ -61,7 +61,11 @@ public final class AstBuilder extends WebFlowBaseVisitor<Object> {
         }
         if (ctx.linkItem() != null) {
             WebFlowParser.LinkItemContext link = ctx.linkItem();
-            return new Ast.LinkItem(link.ID().getText(), unquote(link.STRING().getText()), line(link), column(link));
+            return new Ast.LinkItem(link.ID().getText(), unquote(link.STRING().getText()), false, line(link), column(link));
+        }
+        if (ctx.logoutItem() != null) {
+            WebFlowParser.LogoutItemContext logout = ctx.logoutItem();
+            return new Ast.LinkItem(logout.ID().getText(), unquote(logout.STRING().getText()), true, line(logout), column(logout));
         }
         WebFlowParser.DataItemContext data = ctx.dataItem();
         Ast.Literal initial = data.literal() == null ? null : buildLiteral(data.literal());

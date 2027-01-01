@@ -22,7 +22,7 @@ $flash = webflow_take_flash();
 <p>User area</p>
 <p><?= htmlspecialchars((string) webflow_val('name'), ENT_QUOTES, 'UTF-8') ?></p>
 <nav class="links">
-<a href="login.php">Logout</a>
+<a href="logout.php?to=login">Logout</a>
 </nav>
 </main>
 </body>

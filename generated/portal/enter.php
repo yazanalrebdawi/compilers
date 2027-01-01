@@ -9,7 +9,7 @@ if (webflow_empty(webflow_val('student'))) {
     webflow_flash('Name required');
     webflow_go('home.php');
 } else {
-    webflow_set('visits', (webflow_val('visits') + 1));
+    webflow_set('visits', (webflow_num(webflow_val('visits')) + webflow_num(1)));
     webflow_go('board.php');
 }
 webflow_go('home.php');

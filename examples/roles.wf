@@ -16,13 +16,13 @@ page login header "Login" {
 page adminHome roles admin header "Admin" {
   out: text("Admin area");
   out: text(name);
-  link: login("Logout");
+  logout: login("Logout");
 }
 
 page userHome roles user header "User" {
   out: text("User area");
   out: text(name);
-  link: login("Logout");
+  logout: login("Logout");
 }
 
 controller auth controls login {

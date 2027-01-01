@@ -5,10 +5,7 @@ webflow_seed([]);
 if (array_key_exists('name', $_POST)) {
     webflow_set('name', $_POST['name']);
 }
-if (array_key_exists('pass', $_POST)) {
-    webflow_set('pass', $_POST['pass']);
-}
-if (webflow_valid(webflow_val('name'), webflow_val('pass'))) {
+if (webflow_valid(webflow_val('name'), webflow_post('pass'))) {
     webflow_go('p2.php');
 } else {
     webflow_flash('Invalid login');

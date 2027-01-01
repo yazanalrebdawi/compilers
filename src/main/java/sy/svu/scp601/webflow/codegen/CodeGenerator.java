@@ -13,6 +13,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class CodeGenerator {
+    // the page whose controller is being generated (to know which fields are passwords)
+    private PageSymbol currentPage;
+
     public void generate(SymbolTable table, Path outputDir) throws IOException {
         Files.createDirectories(outputDir);
         write(outputDir.resolve("helpers.php"), helpers());
@@ -27,6 +30,37 @@ public final class CodeGenerator {
         for (var controller : table.controllers.values()) {
             write(outputDir.resolve(controller.name + ".php"), controllerPhp(controller.decl, table));
         }
+        if (hasLogout(table)) {
+            write(outputDir.resolve("logout.php"), logoutPhp(table));
+        }
+    }
+
+    private boolean hasLogout(SymbolTable table) {
+        for (PageSymbol page : table.pages.values()) {
+            for (Ast.LinkItem link : page.resolvedLinks) {
+                if (link.logout) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // logout.php?to=page  ends the session and opens the page.
+    // "to" must be one of our pages, so the link cannot send the user to another site.
+    private String logoutPhp(SymbolTable table) {
+        return """
+                <?php
+                require_once __DIR__ . '/helpers.php';
+                webflow_boot();
+                $pages = %s;
+                $to = $_GET['to'] ?? '';
+                if (!in_array($to, $pages, true)) {
+                    $to = '%s';
+                }
+                webflow_logout();
+                webflow_go($to . '.php');
+                """.formatted(phpArray(new ArrayList<>(table.pages.keySet())), phpString(table.startPage));
     }
 
     private boolean hasOwnInputs(PageSymbol page) {
@@ -96,7 +130,8 @@ public final class CodeGenerator {
         if (!page.resolvedLinks.isEmpty()) {
             html.append("<nav class=\"links\">\n");
             for (Ast.LinkItem link : page.resolvedLinks) {
-                html.append("<a href=\"").append(escape(link.target)).append(".php\">")
+                String href = link.logout ? "logout.php?to=" + link.target : link.target + ".php";
+                html.append("<a href=\"").append(escape(href)).append("\">")
                         .append(escape(link.label)).append("</a>\n");
             }
             html.append("</nav>\n");
@@ -175,8 +210,10 @@ public final class CodeGenerator {
                 webflow_boot();
                 """);
         php.append("webflow_seed(").append(dataSeed(page)).append(");\n");
+        currentPage = page;
         for (FieldSymbol field : page.resolvedFields.values()) {
-            if (field.kind == FieldSymbol.Kind.IN) {
+            // a password is not copied to the session; the controller reads it from $_POST
+            if (field.kind == FieldSymbol.Kind.IN && field.inputKind != Ast.InputKind.PASSWORD) {
                 php.append("if (array_key_exists('").append(phpString(field.name)).append("', $_POST)) {\n");
                 php.append("    webflow_set('").append(phpString(field.name)).append("', $_POST['")
                         .append(phpString(field.name)).append("']);\n");
@@ -223,6 +260,9 @@ public final class CodeGenerator {
             };
         }
         if (expr instanceof Ast.VarExpr var) {
+            if (isPassword(var.name)) {
+                return "webflow_post('" + phpString(var.name) + "')";
+            }
             return "webflow_val('" + phpString(var.name) + "')";
         }
         if (expr instanceof Ast.CallExpr call) {
@@ -233,18 +273,32 @@ public final class CodeGenerator {
             return "webflow_" + call.name + "(" + String.join(", ", args) + ")";
         }
         if (expr instanceof Ast.UnaryExpr unary) {
-            String op = "not".equals(unary.op) ? "!" : unary.op;
-            return "(" + op + expr(unary.expr) + ")";
+            if ("not".equals(unary.op)) {
+                return "(!" + expr(unary.expr) + ")";
+            }
+            return "(-webflow_num(" + expr(unary.expr) + "))";
         }
         if (expr instanceof Ast.BinaryExpr binary) {
-            String op = switch (binary.op) {
-                case "and" -> "&&";
-                case "or" -> "||";
-                default -> binary.op;
+            String left = expr(binary.left);
+            String right = expr(binary.right);
+            return switch (binary.op) {
+                case "and" -> "(" + left + " && " + right + ")";
+                case "or" -> "(" + left + " || " + right + ")";
+                // a value from a form is a string: webflow_num turns it into a number (0 if it is not one)
+                case "+", "-", "*" -> "(webflow_num(" + left + ") " + binary.op + " webflow_num(" + right + "))";
+                case "/" -> "webflow_div(" + left + ", " + right + ")";
+                default -> "(" + left + " " + binary.op + " " + right + ")";
             };
-            return "(" + expr(binary.left) + " " + op + " " + expr(binary.right) + ")";
         }
         return "null";
+    }
+
+    private boolean isPassword(String name) {
+        if (currentPage == null) {
+            return false;
+        }
+        FieldSymbol field = currentPage.resolvedFields.get(name);
+        return field != null && field.kind == FieldSymbol.Kind.IN && field.inputKind == Ast.InputKind.PASSWORD;
     }
 
     private String dataSeed(PageSymbol page) {
@@ -300,7 +354,31 @@ public final class CodeGenerator {
                 }
 
                 function webflow_set(string $name, mixed $value): void {
+                    if ($name === 'role') {
+                        // new session id when the role changes (protects against session fixation)
+                        session_regenerate_id(true);
+                    }
                     $_SESSION[$name] = $value;
+                }
+
+                function webflow_post(string $name): mixed {
+                    return $_POST[$name] ?? '';
+                }
+
+                function webflow_logout(): void {
+                    $_SESSION = [];
+                    session_regenerate_id(true);
+                    $_SESSION['flash'] = '';
+                    $_SESSION['role'] = null;
+                }
+
+                function webflow_num(mixed $value): int|float {
+                    return is_numeric($value) ? $value + 0 : 0;
+                }
+
+                function webflow_div(mixed $a, mixed $b): int|float {
+                    $divisor = webflow_num($b);
+                    return $divisor == 0 ? 0 : webflow_num($a) / $divisor;
                 }
 
                 function webflow_flash(string $message): void {
