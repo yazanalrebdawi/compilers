@@ -68,7 +68,7 @@ controller اسم_المتحكم controls اسم_الصفحة {
 ```text
 program: start? roles pages controllers
 def_page: 'page' id ('extends' ids)? ('roles' ids)? ('header' string)? '{' body '}'
-body: (in | out | link | data)*
+body: (in | out | link | logout | data)*
 in: field | password | textarea | checkbox | radio | select
 out: text | heading | image
 def_controller: 'controller' id 'controls' id '{' stmt* '}'
@@ -161,6 +161,9 @@ page board extends shell, home header "Board" {
 كل قيم الصفحات عامة على مستوى التطبيق، وتُحفظ في الجلسة:
 
 - `set x = ...` يكتب `$_SESSION['x']`
+- **كلمة المرور استثناء:** حقل `password` لا يُحفظ في الجلسة أبداً، والمتحكم يقرؤه من `$_POST` في الطلب نفسه (`webflow_post`). عرضه بـ `out: text(pass)` أو تغييره بـ `set pass = ...` خطأ دلالي
+- عند `set role = ...` يتغير معرّف الجلسة (`session_regenerate_id`) لمنع تثبيت الجلسة
+- العمليات `+ - * /` تعمل على الأعداد فقط: أي قيمة غير رقمية تُعد 0، والقسمة على صفر تعطي 0، حتى لا يتوقف PHP 8 بخطأ TypeError
 - حقول `in` بعد الإرسال تُحفظ أيضاً في `$_SESSION`
 - `data` تُزرع في `$_SESSION` عند أول دخول
 - `role` ليست حقلاً داخل صفحة معيّنة. هي حالة جلسة عامة: `$_SESSION['role']`
@@ -192,13 +195,13 @@ page login header "Login" {
 page adminHome roles admin header "Admin" {
   out: text("Admin area");
   out: text(name);
-  link: login("Logout");
+  logout: login("Logout");
 }
 
 page userHome roles user header "User" {
   out: text("User area");
   out: text(name);
-  link: login("Logout");
+  logout: login("Logout");
 }
 
 controller auth controls login {
@@ -396,6 +399,10 @@ php -S localhost:8080 -t generated\roles
 - `user` / `user123`
 
 إذا فُتحت صفحة المدير بلا تسجيل دخول تظهر `Access denied`.
+
+### الخروج `logout`
+
+`logout: login("Logout");` رابط مثل `link`، لكنه يذهب إلى `logout.php?to=login`. الملف `logout.php` يفرغ الجلسة (ومنها الدور) ويغيّر معرّفها ثم يفتح الصفحة. `to` يقبل أسماء صفحات التطبيق فقط، وأي قيمة أخرى تفتح صفحة البداية. الصفحة الهدف يجب ألا تحتاج دوراً، وإلا فهو خطأ دلالي. الرابط العادي `link: login("Logout")` لا يُخرج المستخدم.
 
 ## أمثلة الأخطاء
 

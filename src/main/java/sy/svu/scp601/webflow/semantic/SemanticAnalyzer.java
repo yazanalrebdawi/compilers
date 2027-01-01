@@ -160,12 +160,16 @@ public final class SemanticAnalyzer {
             outputs.add(out);
             if (out.kind == Ast.OutputKind.TEXT_VAR && !isSessionVariable(out.value, resolved, table)) {
                 errors.semantic(out.line, out.column, "unknown output variable '" + out.value + "' on page '" + page.name + "'");
+            } else if (out.kind == Ast.OutputKind.TEXT_VAR && isPassword(out.value, table)) {
+                errors.semantic(out.line, out.column, "password field '" + out.value + "' cannot be shown on a page");
             }
         }
         for (Ast.LinkItem link : page.ownLinks) {
             links.add(link);
             if (!table.pages.containsKey(link.target)) {
                 errors.semantic(link.line, link.column, "link target '" + link.target + "' is not a page");
+            } else if (link.logout && !table.pages.get(link.target).roles.isEmpty()) {
+                errors.semantic(link.line, link.column, "logout target '" + link.target + "' needs a role, but after logout there is no role");
             }
         }
         page.resolvedFields.putAll(resolved);
@@ -236,7 +240,9 @@ public final class SemanticAnalyzer {
                     errors.semantic(go.line, go.column, "go target '" + go.target + "' is not a page");
                 }
             } else if (stmt instanceof Ast.SetStmt set) {
-                if (!isAssignable(set.name, page)) {
+                if (isPassword(set.name, table)) {
+                    errors.semantic(set.line, set.column, "password field '" + set.name + "' cannot be set");
+                } else if (!isAssignable(set.name, page)) {
                     errors.semantic(set.line, set.column, "cannot set unknown variable '" + set.name + "'");
                 }
                 checkExpr(set.value, page);
@@ -250,6 +256,17 @@ public final class SemanticAnalyzer {
         }
         for (PageSymbol other : table.pages.values()) {
             if (other.ownFields.containsKey(name) || other.resolvedFields.containsKey(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // a password is read from the form in its own controller only; it is never kept in the session
+    private boolean isPassword(String name, SymbolTable table) {
+        for (PageSymbol other : table.pages.values()) {
+            FieldSymbol field = other.ownFields.get(name);
+            if (field != null && field.kind == FieldSymbol.Kind.IN && field.inputKind == Ast.InputKind.PASSWORD) {
                 return true;
             }
         }

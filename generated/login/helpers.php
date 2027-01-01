@@ -19,7 +19,31 @@ function webflow_val(string $name): mixed {
 }
 
 function webflow_set(string $name, mixed $value): void {
+    if ($name === 'role') {
+        // new session id when the role changes (protects against session fixation)
+        session_regenerate_id(true);
+    }
     $_SESSION[$name] = $value;
+}
+
+function webflow_post(string $name): mixed {
+    return $_POST[$name] ?? '';
+}
+
+function webflow_logout(): void {
+    $_SESSION = [];
+    session_regenerate_id(true);
+    $_SESSION['flash'] = '';
+    $_SESSION['role'] = null;
+}
+
+function webflow_num(mixed $value): int|float {
+    return is_numeric($value) ? $value + 0 : 0;
+}
+
+function webflow_div(mixed $a, mixed $b): int|float {
+    $divisor = webflow_num($b);
+    return $divisor == 0 ? 0 : webflow_num($a) / $divisor;
 }
 
 function webflow_flash(string $message): void {

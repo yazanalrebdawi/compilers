@@ -40,7 +40,7 @@ public final class AstPrinter {
         } else if (item instanceof Ast.OutItem outItem) {
             line("out " + outItem.kind + " " + outItem.value);
         } else if (item instanceof Ast.LinkItem link) {
-            line("link " + link.target + " \"" + link.label + "\"");
+            line((link.logout ? "logout " : "link ") + link.target + " \"" + link.label + "\"");
         } else if (item instanceof Ast.DataItem data) {
             line("data " + data.name + (data.initial == null ? "" : " = " + data.initial.value));
         }

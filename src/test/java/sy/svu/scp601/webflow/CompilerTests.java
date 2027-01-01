@@ -32,6 +32,9 @@ public final class CompilerTests {
         testSheetExample();
         testDanglingElse();
         testLexicalError();
+        testPasswordRules();
+        testLogoutTarget();
+        testSafeArithmetic();
         testGeneratedLoginPhp();
         testGeneratedRolesPhp();
         if (failed > 0) {
@@ -179,6 +182,68 @@ public final class CompilerTests {
             check("protected page denies guest", denied.contains("Access denied"));
             String admin = server.post("auth.php", "name=admin&pass=admin123");
             check("admin role opens admin page", admin.contains("Admin area"));
+            // logout must really end the session: the admin page is closed again
+            String afterLogout = server.get("logout.php?to=login");
+            check("logout returns to login", afterLogout.contains("<h1>Login</h1>"));
+            String again = server.get("adminHome.php");
+            check("admin page is closed after logout", again.contains("Access denied") && !again.contains("Admin area"));
+            // logout.php only opens our own pages
+            String outside = server.get("logout.php?to=http://example.com");
+            check("logout ignores an unknown target", outside.contains("<h1>Login</h1>"));
+        }
+        String auth = Files.readString(dir.resolve("auth.php"));
+        check("password is not saved in the session", !auth.contains("webflow_set('pass'") && auth.contains("webflow_post('pass')"));
+    }
+
+    private static void testPasswordRules() throws Exception {
+        String show = """
+                page login { in: field(name); in: password(pass); }
+                page home { out: text(pass); }
+                controller c controls login { go home; }
+                """;
+        Compiler.Result shown = new Compiler().compile(show, Path.of("build/test-out/pass-show"), false);
+        check("password cannot be shown", messageContains(shown, "cannot be shown"));
+        String set = """
+                page login { in: password(pass); }
+                controller c controls login { set pass = "x"; go login; }
+                """;
+        Compiler.Result assigned = new Compiler().compile(set, Path.of("build/test-out/pass-set"), false);
+        check("password cannot be set", messageContains(assigned, "cannot be set"));
+    }
+
+    private static void testLogoutTarget() throws Exception {
+        String source = """
+                role admin { allow secret; }
+                page login { in: field(name); }
+                page secret roles admin { logout: secret("Logout"); }
+                controller c controls login { go login; }
+                """;
+        Compiler.Result result = new Compiler().compile(source, Path.of("build/test-out/logout-bad"), false);
+        check("logout to a protected page is rejected", messageContains(result, "after logout there is no role"));
+    }
+
+    // data without a value starts as '' and a text field can hold any text:
+    // arithmetic must not stop PHP with a TypeError
+    private static void testSafeArithmetic() throws Exception {
+        String source = """
+                page counter header "Counter" {
+                  in: field(step);
+                  data total;
+                  out: text(total);
+                }
+                controller c controls counter {
+                  set total = total + step * 2 - 1 / 0;
+                  go counter;
+                }
+                """;
+        Path dir = Path.of("build/test-out/arith");
+        Compiler.Result result = new Compiler().compile(source, dir, true);
+        check("arithmetic program compiles", result.ok());
+        try (PhpServer server = PhpServer.start(dir)) {
+            String first = server.post("c.php", "step=abc");
+            check("text in arithmetic counts as 0", first.contains("<p>0</p>"));
+            String second = server.post("c.php", "step=5");
+            check("numbers from a form are added", second.contains("<p>10</p>"));
         }
     }
 
